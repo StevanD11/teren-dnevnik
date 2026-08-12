@@ -45,6 +45,8 @@
   header .row { display: flex; justify-content: space-between; align-items: baseline; }
   header h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: 0.3px; }
   header .count { font-size: 13px; color: #c9a98f; }
+  .sync-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #7fb56a; margin-right: 5px; vertical-align: 1px; }
+  .sync-dot.off { background: #c46a4a; }
   .tabs { display: flex; margin: 14px 16px 0; background: var(--paper); border-radius: 999px; padding: 4px; border: 1px solid var(--line); }
   .tab { flex: 1; text-align: center; padding: 9px 0; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer; color: var(--ink-soft); }
   .tab.active { background: var(--rust); color: #fff; }
@@ -72,6 +74,7 @@
   .submit-row { display: flex; gap: 10px; margin-top: 4px; }
   .submit-btn { flex: 1; padding: 15px; background: var(--rust); color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
   .submit-btn:active { background: var(--rust-dark); }
+  .submit-btn:disabled { opacity: 0.6; }
   .cancel-btn { padding: 15px 16px; background: transparent; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: none; }
   .editing-banner { background: #fbeee2; border: 1px solid #e3c1a0; color: var(--rust-dark); font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; display: none; }
   .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
@@ -106,7 +109,7 @@
 <header>
   <div class="row">
     <h1>Teren dnevnik</h1>
-    <span class="count" id="headerCount"></span>
+    <span class="count" id="headerCount"><span class="sync-dot off" id="syncDot"></span>povezivanje...</span>
   </div>
   <div class="tabs">
     <div class="tab active" data-tab="new">Nova / izmena</div>
@@ -118,7 +121,7 @@
 
   <div id="tab-new">
     <div class="install-hint" id="installHint">
-      <b>Savet:</b> da podaci sigurno ostanu sačuvani, dodaj ovu stranicu na početni ekran — Safari meni (ikonica podeli) → "Add to Home Screen". Posle toga uvek pokreći app preko te ikonice.
+      <b>Savet:</b> dodaj ovu stranicu na početni ekran — Safari meni (ikonica podeli) → "Add to Home Screen". Podaci se dele u realnom vremenu sa svima koji koriste ovu aplikaciju.
     </div>
 
     <div class="editing-banner" id="editingBanner">Izmena postojeće posete</div>
@@ -197,6 +200,10 @@
         <input type="number" id="f_vrednost" placeholder="npr. 150000" inputmode="numeric">
       </div>
       <div class="field">
+        <label>Ko unosi <span class="opt">(opciono, pomaže koleginici/kolegi)</span></label>
+        <input type="text" id="f_autor" placeholder="npr. Stevan">
+      </div>
+      <div class="field">
         <label>Slika gradilišta <span class="opt">(opciono)</span></label>
         <div class="photo-zone" id="photoZone">📷 Tapni da slikaš ili izabereš fotografiju</div>
         <input type="file" accept="image/*" capture="environment" id="f_foto" class="hidden">
@@ -228,51 +235,27 @@
 
 </main>
 
-<script>
-const DB_NAME = 'terenDnevnikDB';
-const STORE = 'posete';
-let db = null;
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import {
+  getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy
+} from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDHpmaewRvRHK-LRGif1pcHvH2N5h3Tibk",
+  authDomain: "teren-dnevnik.firebaseapp.com",
+  projectId: "teren-dnevnik",
+  storageBucket: "teren-dnevnik.firebasestorage.app",
+  messagingSenderId: "806875847488",
+  appId: "1:806875847488:web:6dff075fe7f9f02977b8a5"
+};
+
+const app = initializeApp(firebaseConfig);
+const db = getFirestore(app);
+const posete = collection(db, 'posete');
+
 let entries = [];
 let editingId = null;
-
-function openDB() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = e => {
-      const d = e.target.result;
-      if (!d.objectStoreNames.contains(STORE)) {
-        d.createObjectStore(STORE, { keyPath: 'id' });
-      }
-    };
-    req.onsuccess = e => resolve(e.target.result);
-    req.onerror = e => reject(e.target.error);
-  });
-}
-
-function dbGetAll() {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readonly');
-    const req = tx.objectStore(STORE).getAll();
-    req.onsuccess = () => resolve(req.result || []);
-    req.onerror = () => reject(req.error);
-  });
-}
-function dbPut(record) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).put(record);
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error);
-  });
-}
-function dbDelete(id) {
-  return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, 'readwrite');
-    tx.objectStore(STORE).delete(id);
-    tx.oncomplete = () => resolve(true);
-    tx.onerror = () => reject(tx.error);
-  });
-}
 
 function todayISO() {
   const d = new Date();
@@ -330,14 +313,14 @@ document.getElementById('f_foto').addEventListener('change', e => {
   reader.onload = ev => {
     const img = new Image();
     img.onload = () => {
-      const maxW = 900;
+      const maxW = 700;
       const scale = Math.min(1, maxW / img.width);
       const canvas = document.createElement('canvas');
       canvas.width = img.width * scale;
       canvas.height = img.height * scale;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-      currentPhoto = canvas.toDataURL('image/jpeg', 0.7);
+      currentPhoto = canvas.toDataURL('image/jpeg', 0.5);
       document.getElementById('photoPreviewImg').src = currentPhoto;
       document.getElementById('photoPreviewWrap').classList.remove('hidden');
     };
@@ -377,6 +360,7 @@ function loadEntryToForm(e) {
   document.getElementById('f_roba').value = e.roba || '';
   document.getElementById('f_status').value = e.status || '';
   document.getElementById('f_vrednost').value = e.vrednost || '';
+  document.getElementById('f_autor').value = e.autor || '';
   document.getElementById('f_napomena').value = e.napomena || '';
   const prev = document.getElementById('mapsPreview');
   if (e.maps) { prev.href = e.maps.startsWith('http') ? e.maps : 'https://maps.google.com/?q=' + encodeURIComponent(e.maps); prev.classList.remove('hidden'); }
@@ -402,8 +386,9 @@ document.getElementById('btnSave').addEventListener('click', async () => {
     msg.style.color = '#a33';
     return;
   }
+  const id = editingId || (Date.now() + '-' + Math.random().toString(36).slice(2,7));
   const record = {
-    id: editingId || (Date.now() + '-' + Math.random().toString(36).slice(2,7)),
+    id,
     datum: document.getElementById('f_datum').value || todayISO(),
     projekt,
     kompanija: document.getElementById('f_kompanija').value.trim(),
@@ -416,6 +401,7 @@ document.getElementById('btnSave').addEventListener('click', async () => {
     roba: document.getElementById('f_roba').value.trim(),
     status: document.getElementById('f_status').value,
     vrednost: document.getElementById('f_vrednost').value.trim(),
+    autor: document.getElementById('f_autor').value.trim(),
     napomena: document.getElementById('f_napomena').value.trim(),
     foto: currentPhoto
   };
@@ -424,12 +410,10 @@ document.getElementById('btnSave').addEventListener('click', async () => {
   btn.disabled = true;
   const wasEditing = !!editingId;
   try {
-    await dbPut(record);
-    entries = await dbGetAll();
-    msg.textContent = wasEditing ? 'Izmena sačuvana.' : 'Poseta sačuvana.';
+    await setDoc(doc(posete, id), record);
+    msg.textContent = wasEditing ? 'Izmena sačuvana i podeljena.' : 'Poseta sačuvana i podeljena.';
     msg.style.color = 'var(--ok)';
     clearForm();
-    updateHeaderCount();
   } catch (err) {
     msg.textContent = 'Greška pri čuvanju: ' + err.message;
     msg.style.color = '#a33';
@@ -443,20 +427,21 @@ function escapeHtml(s) {
 }
 
 function updateHeaderCount() {
-  document.getElementById('headerCount').textContent = entries.length + (entries.length === 1 ? ' poseta' : ' poseta ukupno');
+  document.getElementById('headerCount').innerHTML = '<span class="sync-dot" id="syncDot"></span>' + entries.length + (entries.length === 1 ? ' poseta' : ' poseta ukupno');
 }
 
 function renderList(filter) {
   const list = document.getElementById('entriesList');
   const q = (filter !== undefined ? filter : document.getElementById('searchBox').value).toLowerCase().trim();
 
-  let items = entries.slice().sort((a,b) => (b.datum||'').localeCompare(a.datum||'') || (b.id > a.id ? 1 : -1));
+  let items = entries;
   if (q) {
     items = items.filter(e =>
       (e.projekt||'').toLowerCase().includes(q) ||
       (e.kompanija||'').toLowerCase().includes(q) ||
       (e.ime||'').toLowerCase().includes(q) ||
-      (e.adresa||'').toLowerCase().includes(q)
+      (e.adresa||'').toLowerCase().includes(q) ||
+      (e.autor||'').toLowerCase().includes(q)
     );
   }
 
@@ -469,6 +454,7 @@ function renderList(filter) {
     const tags = [];
     if (e.faza) tags.push('<span class="tag">' + escapeHtml(e.faza) + '</span>');
     if (e.status) tags.push('<span class="tag status">' + escapeHtml(e.status) + '</span>');
+    if (e.autor) tags.push('<span class="tag">unos: ' + escapeHtml(e.autor) + '</span>');
     const detailRows = [];
     if (e.adresa) detailRows.push('<div class="row2"><b>Adresa:</b> ' + escapeHtml(e.adresa) + '</div>');
     if (e.maps) detailRows.push('<div class="row2"><b>Lokacija:</b> <a href="' + escapeHtml(e.maps.startsWith('http') ? e.maps : 'https://maps.google.com/?q=' + encodeURIComponent(e.maps)) + '" target="_blank" rel="noopener">otvori mapu</a></div>');
@@ -502,10 +488,7 @@ function renderList(filter) {
     card.querySelector('.edit').addEventListener('click', () => loadEntryToForm(entry));
     card.querySelector('.del').addEventListener('click', async () => {
       if (!confirm('Obrisati ovu posetu?')) return;
-      await dbDelete(id);
-      entries = await dbGetAll();
-      updateHeaderCount();
-      renderList();
+      await deleteDoc(doc(posete, id));
     });
   });
 }
@@ -514,9 +497,9 @@ document.getElementById('searchBox').addEventListener('input', e => renderList(e
 
 document.getElementById('btnExport').addEventListener('click', () => {
   if (entries.length === 0) { alert('Nema podataka za izvoz.'); return; }
-  const headers = ['Datum','Naziv projekta','Naziv kompanije','Adresa','Google Maps','Ime i prezime','Pozicija','Telefon','Faza gradilišta','Interesovanje/roba','Sledeći korak','Procena vrednosti (RSD)','Napomena','Ima sliku'];
+  const headers = ['Datum','Naziv projekta','Naziv kompanije','Adresa','Google Maps','Ime i prezime','Pozicija','Telefon','Faza gradilišta','Interesovanje/roba','Sledeći korak','Procena vrednosti (RSD)','Ko je uneo','Napomena','Ima sliku'];
   const rows = entries.slice().sort((a,b) => (a.datum||'').localeCompare(b.datum||'')).map(e => [
-    fmtDate(e.datum), e.projekt, e.kompanija, e.adresa, e.maps, e.ime, e.pozicija, e.telefon, e.faza, e.roba, e.status, e.vrednost, e.napomena, e.foto ? 'da' : 'ne'
+    fmtDate(e.datum), e.projekt, e.kompanija, e.adresa, e.maps, e.ime, e.pozicija, e.telefon, e.faza, e.roba, e.status, e.vrednost, e.autor, e.napomena, e.foto ? 'da' : 'ne'
   ]);
   const csvEsc = v => '"' + String(v||'').replace(/"/g,'""') + '"';
   const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(csvEsc).join(',')).join('\r\n');
@@ -537,17 +520,18 @@ if (window.navigator.standalone === false) {
   document.getElementById('installHint').style.display = 'none';
 }
 
-(async () => {
-  try {
-    db = await openDB();
-    entries = await dbGetAll();
-  } catch (e) {
-    document.getElementById('entriesList').innerHTML = '<div class="empty">Greška pri učitavanju baze: ' + e.message + '</div>';
-  }
-  document.getElementById('f_datum').value = todayISO();
+document.getElementById('f_datum').value = todayISO();
+
+const q = query(posete, orderBy('datum', 'desc'));
+onSnapshot(q, snap => {
+  entries = snap.docs.map(d => d.data());
+  document.getElementById('syncDot')?.classList.remove('off');
   updateHeaderCount();
-  renderList();
-})();
+  if (!document.getElementById('tab-list').classList.contains('hidden')) renderList();
+}, err => {
+  document.getElementById('headerCount').innerHTML = '<span class="sync-dot off"></span>greška pri povezivanju';
+  console.error(err);
+});
 </script>
 
 </body>
