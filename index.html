@@ -102,9 +102,30 @@
   .status-msg { text-align: center; font-size: 13px; padding: 10px; }
   .install-hint { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 13px; color: var(--ink-soft); margin-bottom: 14px; line-height: 1.5; }
   .install-hint b { color: var(--ink); }
+  .lock-overlay {
+    position: fixed; inset: 0; background: var(--ink); z-index: 999;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .lock-card { background: var(--paper); border-radius: 12px; padding: 26px 22px; max-width: 340px; width: 100%; text-align: center; }
+  .lock-card h2 { font-size: 18px; margin: 0 0 6px; color: var(--ink); }
+  .lock-card p { font-size: 13.5px; color: var(--ink-soft); margin: 0 0 18px; }
+  .lock-card input { width: 100%; padding: 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; text-align: center; }
+  .lock-card button { width: 100%; padding: 13px; background: var(--rust); color: #fff; border: none; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer; }
+  .lock-card button:active { background: var(--rust-dark); }
+  .lock-error { color: #a33; font-size: 13px; margin-top: 10px; min-height: 16px; }
 </style>
 </head>
 <body>
+
+<div class="lock-overlay" id="lockOverlay">
+  <div class="lock-card">
+    <h2>Teren dnevnik</h2>
+    <p>Unesite lozinku za pristup</p>
+    <input type="password" id="lockInput" placeholder="Lozinka" autocomplete="off">
+    <button id="lockBtn">Uđi</button>
+    <div class="lock-error" id="lockError"></div>
+  </div>
+</div>
 
 <header>
   <div class="row">
@@ -235,6 +256,32 @@
 
 </main>
 
+<script>
+(function() {
+  const PASSWORD = "stevancar!1.";
+  const overlay = document.getElementById('lockOverlay');
+  const input = document.getElementById('lockInput');
+  const btn = document.getElementById('lockBtn');
+  const err = document.getElementById('lockError');
+
+  if (localStorage.getItem('td_unlocked') === 'yes') {
+    overlay.style.display = 'none';
+  }
+
+  function tryUnlock() {
+    if (input.value === PASSWORD) {
+      localStorage.setItem('td_unlocked', 'yes');
+      overlay.style.display = 'none';
+      err.textContent = '';
+    } else {
+      err.textContent = 'Pogrešna lozinka.';
+      input.value = '';
+    }
+  }
+  btn.addEventListener('click', tryUnlock);
+  input.addEventListener('keydown', e => { if (e.key === 'Enter') tryUnlock(); });
+})();
+</script>
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
 import {
