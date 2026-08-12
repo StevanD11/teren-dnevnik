@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="sr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Teren dnevnik">
+<meta name="theme-color" content="#2b2620">
+<title>Teren dnevnik</title>
+<style>
+  :root {
+    --bg: #eee9df;
+    --paper: #faf7f0;
+    --ink: #2b2620;
+    --ink-soft: #6b6255;
+    --rust: #a8461f;
+    --rust-dark: #7c3216;
+    --line: #d8d0bf;
+    --steel: #4b5a63;
+    --ok: #3f6b3d;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 22px 22px;
+    background-attachment: fixed;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    padding-bottom: 70px;
+  }
+  header {
+    background: var(--ink);
+    color: #f2ede2;
+    padding: calc(env(safe-area-inset-top) + 14px) 16px 16px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  header .row { display: flex; justify-content: space-between; align-items: baseline; }
+  header h1 { font-size: 19px; font-weight: 700; margin: 0; letter-spacing: 0.3px; }
+  header .count { font-size: 13px; color: #c9a98f; }
+  .tabs { display: flex; margin: 14px 16px 0; background: var(--paper); border-radius: 999px; padding: 4px; border: 1px solid var(--line); }
+  .tab { flex: 1; text-align: center; padding: 9px 0; font-size: 14px; font-weight: 600; border-radius: 999px; cursor: pointer; color: var(--ink-soft); }
+  .tab.active { background: var(--rust); color: #fff; }
+  main { padding: 16px; max-width: 520px; margin: 0 auto; }
+  .card { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  label { display: block; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: var(--ink-soft); margin-bottom: 6px; }
+  label .opt { text-transform: none; font-weight: 400; color: #9a9082; }
+  input[type=text], input[type=tel], input[type=number], input[type=date], select, textarea {
+    width: 100%; padding: 11px 12px; font-size: 16px; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff; color: var(--ink); font-family: inherit;
+  }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--rust); }
+  textarea { min-height: 70px; resize: vertical; }
+  .loc-row { display: flex; gap: 8px; }
+  .loc-row input { flex: 1; }
+  .btn-icon { flex-shrink: 0; width: 44px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 18px; cursor: pointer; color: var(--steel); }
+  .btn-icon:active { background: var(--bg); }
+  .maps-link { display: inline-block; margin-top: 6px; font-size: 13px; color: var(--steel); text-decoration: underline; }
+  .photo-zone { border: 1.5px dashed var(--line); border-radius: 8px; padding: 14px; text-align: center; color: var(--ink-soft); font-size: 13.5px; cursor: pointer; background: #fff; }
+  .photo-preview { position: relative; margin-top: 10px; }
+  .photo-preview img { width: 100%; max-height: 220px; object-fit: cover; border-radius: 8px; display: block; }
+  .photo-remove { position: absolute; top: 8px; right: 8px; background: rgba(43,38,32,0.75); color: #fff; border: none; border-radius: 6px; padding: 6px 10px; font-size: 12.5px; font-weight: 600; }
+  .submit-row { display: flex; gap: 10px; margin-top: 4px; }
+  .submit-btn { flex: 1; padding: 15px; background: var(--rust); color: #fff; border: none; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
+  .submit-btn:active { background: var(--rust-dark); }
+  .cancel-btn { padding: 15px 16px; background: transparent; color: var(--ink-soft); border: 1px solid var(--line); border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; display: none; }
+  .editing-banner { background: #fbeee2; border: 1px solid #e3c1a0; color: var(--rust-dark); font-size: 13px; font-weight: 600; padding: 8px 12px; border-radius: 8px; margin-bottom: 14px; display: none; }
+  .toolbar { display: flex; gap: 8px; margin-bottom: 14px; }
+  .toolbar input[type=text] { flex: 1; }
+  .btn-outline { padding: 0 14px; border: 1px solid var(--ink); border-radius: 8px; background: transparent; color: var(--ink); font-size: 13.5px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .entry { background: var(--paper); border: 1px solid var(--line); border-left: 4px solid var(--rust); border-radius: 8px; padding: 12px 14px; margin-bottom: 10px; }
+  .entry-top { display: flex; justify-content: space-between; gap: 8px; }
+  .entry-title { font-size: 15.5px; font-weight: 700; }
+  .entry-date { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+  .entry-sub { font-size: 13.5px; color: var(--ink-soft); margin-top: 2px; }
+  .entry-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tag { font-size: 11.5px; font-weight: 600; padding: 3px 8px; border-radius: 999px; background: var(--bg); color: var(--steel); }
+  .tag.status { background: #e3e9dd; color: var(--ok); }
+  .entry-detail { margin-top: 10px; padding-top: 10px; border-top: 1px dashed var(--line); font-size: 13.5px; display: none; }
+  .entry-detail.open { display: block; }
+  .entry-detail img { width: 100%; max-height: 200px; object-fit: cover; border-radius: 8px; margin-bottom: 10px; display: block; }
+  .entry-detail .row2 { margin-bottom: 6px; }
+  .entry-detail .row2 b { color: var(--ink-soft); font-weight: 600; }
+  .entry-actions { display: flex; gap: 14px; margin-top: 10px; }
+  .entry-actions button { font-size: 12.5px; border: none; background: none; color: var(--steel); cursor: pointer; font-weight: 600; padding: 4px 0; }
+  .entry-actions .edit { color: var(--rust-dark); }
+  .entry-actions .del { color: #a33; }
+  .empty { text-align: center; color: var(--ink-soft); padding: 40px 20px; font-size: 14px; }
+  .hidden { display: none !important; }
+  .status-msg { text-align: center; font-size: 13px; padding: 10px; }
+  .install-hint { background: var(--paper); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; font-size: 13px; color: var(--ink-soft); margin-bottom: 14px; line-height: 1.5; }
+  .install-hint b { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="row">
+    <h1>Teren dnevnik</h1>
+    <span class="count" id="headerCount"></span>
+  </div>
+  <div class="tabs">
+    <div class="tab active" data-tab="new">Nova / izmena</div>
+    <div class="tab" data-tab="list">Istorija</div>
+  </div>
+</header>
+
+<main>
+
+  <div id="tab-new">
+    <div class="install-hint" id="installHint">
+      <b>Savet:</b> da podaci sigurno ostanu sačuvani, dodaj ovu stranicu na početni ekran — Safari meni (ikonica podeli) → "Add to Home Screen". Posle toga uvek pokreći app preko te ikonice.
+    </div>
+
+    <div class="editing-banner" id="editingBanner">Izmena postojeće posete</div>
+
+    <div class="card">
+      <div class="field">
+        <label>Datum</label>
+        <input type="date" id="f_datum">
+      </div>
+      <div class="field">
+        <label>Naziv projekta / gradilišta</label>
+        <input type="text" id="f_projekt" placeholder="npr. Stambena zgrada Zeleni breg">
+      </div>
+      <div class="field">
+        <label>Naziv kompanije</label>
+        <input type="text" id="f_kompanija" placeholder="npr. Gradnja DOO">
+      </div>
+      <div class="field">
+        <label>Adresa</label>
+        <input type="text" id="f_adresa" placeholder="npr. Bulevar Zorana Đinđića 45">
+      </div>
+      <div class="field">
+        <label>Google Maps lokacija <span class="opt">(opciono)</span></label>
+        <div class="loc-row">
+          <input type="text" id="f_maps" placeholder="Link ili koordinate">
+          <button type="button" class="btn-icon" id="btnLoc" title="Dodaj trenutnu lokaciju">📍</button>
+        </div>
+        <a href="#" class="maps-link hidden" id="mapsPreview" target="_blank" rel="noopener">Otvori na mapi</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label>Ime i prezime kontakta</label>
+        <input type="text" id="f_ime" placeholder="npr. Marko Marković">
+      </div>
+      <div class="field">
+        <label>Pozicija <span class="opt">(opciono)</span></label>
+        <input type="text" id="f_pozicija" placeholder="npr. Šef gradilišta">
+      </div>
+      <div class="field">
+        <label>Telefon <span class="opt">(opciono)</span></label>
+        <input type="tel" id="f_telefon" placeholder="npr. 064 123 4567">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="field">
+        <label>Faza gradilišta <span class="opt">(opciono)</span></label>
+        <select id="f_faza">
+          <option value="">— izaberi —</option>
+          <option>Temelji</option>
+          <option>Roh-bau</option>
+          <option>Instalacije</option>
+          <option>Završni radovi</option>
+          <option>Ostalo</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Interesovanje / potrebna roba <span class="opt">(opciono)</span></label>
+        <input type="text" id="f_roba" placeholder="npr. cement, blok, armatura">
+      </div>
+      <div class="field">
+        <label>Sledeći korak <span class="opt">(opciono)</span></label>
+        <select id="f_status">
+          <option value="">— izaberi —</option>
+          <option>Poslati ponudu</option>
+          <option>Nazvati ponovo</option>
+          <option>Dogovoreno — čeka porudžbina</option>
+          <option>Nije zainteresovan</option>
+          <option>Ostalo</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Procena vrednosti posla (RSD) <span class="opt">(opciono)</span></label>
+        <input type="number" id="f_vrednost" placeholder="npr. 150000" inputmode="numeric">
+      </div>
+      <div class="field">
+        <label>Slika gradilišta <span class="opt">(opciono)</span></label>
+        <div class="photo-zone" id="photoZone">📷 Tapni da slikaš ili izabereš fotografiju</div>
+        <input type="file" accept="image/*" capture="environment" id="f_foto" class="hidden">
+        <div class="photo-preview hidden" id="photoPreviewWrap">
+          <img id="photoPreviewImg" alt="Slika gradilišta">
+          <button type="button" class="photo-remove" id="btnRemovePhoto">Ukloni</button>
+        </div>
+      </div>
+      <div class="field">
+        <label>Napomena <span class="opt">(opciono)</span></label>
+        <textarea id="f_napomena" placeholder="Detalji o poseti, dogovori, uslovi..."></textarea>
+      </div>
+    </div>
+
+    <div class="submit-row">
+      <button class="cancel-btn" id="btnCancelEdit">Otkaži</button>
+      <button class="submit-btn" id="btnSave">Sačuvaj posetu</button>
+    </div>
+    <div class="status-msg" id="saveMsg"></div>
+  </div>
+
+  <div id="tab-list" class="hidden">
+    <div class="toolbar">
+      <input type="text" id="searchBox" placeholder="Pretraga...">
+      <button class="btn-outline" id="btnExport">CSV</button>
+    </div>
+    <div id="entriesList"></div>
+  </div>
+
+</main>
+
+<script>
+const DB_NAME = 'terenDnevnikDB';
+const STORE = 'posete';
+let db = null;
+let entries = [];
+let editingId = null;
+
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 1);
+    req.onupgradeneeded = e => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains(STORE)) {
+        d.createObjectStore(STORE, { keyPath: 'id' });
+      }
+    };
+    req.onsuccess = e => resolve(e.target.result);
+    req.onerror = e => reject(e.target.error);
+  });
+}
+
+function dbGetAll() {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readonly');
+    const req = tx.objectStore(STORE).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+  });
+}
+function dbPut(record) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).put(record);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+function dbDelete(id) {
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(STORE, 'readwrite');
+    tx.objectStore(STORE).delete(id);
+    tx.oncomplete = () => resolve(true);
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+function todayISO() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+}
+function fmtDate(iso) {
+  if (!iso) return '';
+  const [y,m,d] = iso.split('-');
+  return d + '.' + m + '.' + y + '.';
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  document.getElementById('tab-new').classList.toggle('hidden', name !== 'new');
+  document.getElementById('tab-list').classList.toggle('hidden', name !== 'list');
+  if (name === 'list') renderList();
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => switchTab(t.dataset.tab)));
+
+document.getElementById('btnLoc').addEventListener('click', () => {
+  const btn = document.getElementById('btnLoc');
+  if (!navigator.geolocation) { alert('Geolokacija nije dostupna.'); return; }
+  btn.textContent = '…';
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      const lat = pos.coords.latitude.toFixed(6);
+      const lng = pos.coords.longitude.toFixed(6);
+      const url = 'https://maps.google.com/?q=' + lat + ',' + lng;
+      document.getElementById('f_maps').value = url;
+      const prev = document.getElementById('mapsPreview');
+      prev.href = url;
+      prev.classList.remove('hidden');
+      btn.textContent = '📍';
+    },
+    () => { alert('Nije moguće očitati lokaciju. Unesite ručno.'); btn.textContent = '📍'; }
+  );
+});
+
+document.getElementById('f_maps').addEventListener('input', e => {
+  const val = e.target.value.trim();
+  const prev = document.getElementById('mapsPreview');
+  if (val) {
+    const url = val.startsWith('http') ? val : 'https://maps.google.com/?q=' + encodeURIComponent(val);
+    prev.href = url;
+    prev.classList.remove('hidden');
+  } else { prev.classList.add('hidden'); }
+});
+
+let currentPhoto = null;
+document.getElementById('photoZone').addEventListener('click', () => document.getElementById('f_foto').click());
+document.getElementById('f_foto').addEventListener('change', e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    const img = new Image();
+    img.onload = () => {
+      const maxW = 900;
+      const scale = Math.min(1, maxW / img.width);
+      const canvas = document.createElement('canvas');
+      canvas.width = img.width * scale;
+      canvas.height = img.height * scale;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      currentPhoto = canvas.toDataURL('image/jpeg', 0.7);
+      document.getElementById('photoPreviewImg').src = currentPhoto;
+      document.getElementById('photoPreviewWrap').classList.remove('hidden');
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+document.getElementById('btnRemovePhoto').addEventListener('click', () => {
+  currentPhoto = null;
+  document.getElementById('f_foto').value = '';
+  document.getElementById('photoPreviewWrap').classList.add('hidden');
+});
+
+function clearForm() {
+  document.querySelectorAll('#tab-new input[type=text], #tab-new input[type=tel], #tab-new input[type=number], #tab-new select, #tab-new textarea').forEach(el => el.value = '');
+  document.getElementById('f_datum').value = todayISO();
+  document.getElementById('mapsPreview').classList.add('hidden');
+  currentPhoto = null;
+  document.getElementById('photoPreviewWrap').classList.add('hidden');
+  editingId = null;
+  document.getElementById('editingBanner').style.display = 'none';
+  document.getElementById('btnCancelEdit').style.display = 'none';
+  document.getElementById('btnSave').textContent = 'Sačuvaj posetu';
+}
+
+function loadEntryToForm(e) {
+  editingId = e.id;
+  document.getElementById('f_datum').value = e.datum || todayISO();
+  document.getElementById('f_projekt').value = e.projekt || '';
+  document.getElementById('f_kompanija').value = e.kompanija || '';
+  document.getElementById('f_adresa').value = e.adresa || '';
+  document.getElementById('f_maps').value = e.maps || '';
+  document.getElementById('f_ime').value = e.ime || '';
+  document.getElementById('f_pozicija').value = e.pozicija || '';
+  document.getElementById('f_telefon').value = e.telefon || '';
+  document.getElementById('f_faza').value = e.faza || '';
+  document.getElementById('f_roba').value = e.roba || '';
+  document.getElementById('f_status').value = e.status || '';
+  document.getElementById('f_vrednost').value = e.vrednost || '';
+  document.getElementById('f_napomena').value = e.napomena || '';
+  const prev = document.getElementById('mapsPreview');
+  if (e.maps) { prev.href = e.maps.startsWith('http') ? e.maps : 'https://maps.google.com/?q=' + encodeURIComponent(e.maps); prev.classList.remove('hidden'); }
+  else prev.classList.add('hidden');
+  currentPhoto = e.foto || null;
+  if (currentPhoto) { document.getElementById('photoPreviewImg').src = currentPhoto; document.getElementById('photoPreviewWrap').classList.remove('hidden'); }
+  else document.getElementById('photoPreviewWrap').classList.add('hidden');
+  document.getElementById('editingBanner').style.display = 'block';
+  document.getElementById('btnCancelEdit').style.display = 'block';
+  document.getElementById('btnSave').textContent = 'Sačuvaj izmenu';
+  switchTab('new');
+  window.scrollTo(0,0);
+}
+
+document.getElementById('btnCancelEdit').addEventListener('click', clearForm);
+
+document.getElementById('btnSave').addEventListener('click', async () => {
+  const projekt = document.getElementById('f_projekt').value.trim();
+  const ime = document.getElementById('f_ime').value.trim();
+  const msg = document.getElementById('saveMsg');
+  if (!projekt || !ime) {
+    msg.textContent = 'Unesite bar naziv projekta i ime kontakta.';
+    msg.style.color = '#a33';
+    return;
+  }
+  const record = {
+    id: editingId || (Date.now() + '-' + Math.random().toString(36).slice(2,7)),
+    datum: document.getElementById('f_datum').value || todayISO(),
+    projekt,
+    kompanija: document.getElementById('f_kompanija').value.trim(),
+    adresa: document.getElementById('f_adresa').value.trim(),
+    maps: document.getElementById('f_maps').value.trim(),
+    ime,
+    pozicija: document.getElementById('f_pozicija').value.trim(),
+    telefon: document.getElementById('f_telefon').value.trim(),
+    faza: document.getElementById('f_faza').value,
+    roba: document.getElementById('f_roba').value.trim(),
+    status: document.getElementById('f_status').value,
+    vrednost: document.getElementById('f_vrednost').value.trim(),
+    napomena: document.getElementById('f_napomena').value.trim(),
+    foto: currentPhoto
+  };
+
+  const btn = document.getElementById('btnSave');
+  btn.disabled = true;
+  const wasEditing = !!editingId;
+  try {
+    await dbPut(record);
+    entries = await dbGetAll();
+    msg.textContent = wasEditing ? 'Izmena sačuvana.' : 'Poseta sačuvana.';
+    msg.style.color = 'var(--ok)';
+    clearForm();
+    updateHeaderCount();
+  } catch (err) {
+    msg.textContent = 'Greška pri čuvanju: ' + err.message;
+    msg.style.color = '#a33';
+  }
+  btn.disabled = false;
+  setTimeout(() => { msg.textContent = ''; }, 3000);
+});
+
+function escapeHtml(s) {
+  return (s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function updateHeaderCount() {
+  document.getElementById('headerCount').textContent = entries.length + (entries.length === 1 ? ' poseta' : ' poseta ukupno');
+}
+
+function renderList(filter) {
+  const list = document.getElementById('entriesList');
+  const q = (filter !== undefined ? filter : document.getElementById('searchBox').value).toLowerCase().trim();
+
+  let items = entries.slice().sort((a,b) => (b.datum||'').localeCompare(a.datum||'') || (b.id > a.id ? 1 : -1));
+  if (q) {
+    items = items.filter(e =>
+      (e.projekt||'').toLowerCase().includes(q) ||
+      (e.kompanija||'').toLowerCase().includes(q) ||
+      (e.ime||'').toLowerCase().includes(q) ||
+      (e.adresa||'').toLowerCase().includes(q)
+    );
+  }
+
+  if (items.length === 0) {
+    list.innerHTML = '<div class="empty">' + (entries.length === 0 ? 'Još nema sačuvanih poseta.' : 'Nema rezultata za pretragu.') + '</div>';
+    return;
+  }
+
+  list.innerHTML = items.map(e => {
+    const tags = [];
+    if (e.faza) tags.push('<span class="tag">' + escapeHtml(e.faza) + '</span>');
+    if (e.status) tags.push('<span class="tag status">' + escapeHtml(e.status) + '</span>');
+    const detailRows = [];
+    if (e.adresa) detailRows.push('<div class="row2"><b>Adresa:</b> ' + escapeHtml(e.adresa) + '</div>');
+    if (e.maps) detailRows.push('<div class="row2"><b>Lokacija:</b> <a href="' + escapeHtml(e.maps.startsWith('http') ? e.maps : 'https://maps.google.com/?q=' + encodeURIComponent(e.maps)) + '" target="_blank" rel="noopener">otvori mapu</a></div>');
+    if (e.pozicija) detailRows.push('<div class="row2"><b>Pozicija:</b> ' + escapeHtml(e.pozicija) + '</div>');
+    if (e.telefon) detailRows.push('<div class="row2"><b>Telefon:</b> ' + escapeHtml(e.telefon) + '</div>');
+    if (e.roba) detailRows.push('<div class="row2"><b>Interesovanje:</b> ' + escapeHtml(e.roba) + '</div>');
+    if (e.vrednost) detailRows.push('<div class="row2"><b>Procena vrednosti:</b> ' + escapeHtml(e.vrednost) + ' RSD</div>');
+    if (e.napomena) detailRows.push('<div class="row2"><b>Napomena:</b> ' + escapeHtml(e.napomena) + '</div>');
+    const photoHtml = e.foto ? '<img src="' + e.foto + '" alt="Slika gradilišta">' : '';
+
+    return '<div class="entry" data-id="' + e.id + '">' +
+      '<div class="entry-top">' +
+        '<div><div class="entry-title">' + escapeHtml(e.projekt) + '</div>' +
+        '<div class="entry-sub">' + escapeHtml(e.kompanija || '') + (e.kompanija ? ' · ' : '') + escapeHtml(e.ime) + '</div></div>' +
+        '<div class="entry-date">' + escapeHtml(fmtDate(e.datum)) + '</div>' +
+      '</div>' +
+      (tags.length ? '<div class="entry-tags">' + tags.join('') + '</div>' : '') +
+      '<div class="entry-detail">' + photoHtml + (detailRows.join('') || '<div class="row2" style="color:var(--ink-soft)">Nema dodatnih detalja.</div>') + '</div>' +
+      '<div class="entry-actions"><button class="toggle">Detalji</button><button class="edit">Izmeni</button><button class="del">Obriši</button></div>' +
+    '</div>';
+  }).join('');
+
+  list.querySelectorAll('.entry').forEach(card => {
+    const id = card.dataset.id;
+    const entry = entries.find(e => e.id === id);
+    card.querySelector('.toggle').addEventListener('click', () => {
+      const d = card.querySelector('.entry-detail');
+      d.classList.toggle('open');
+      card.querySelector('.toggle').textContent = d.classList.contains('open') ? 'Sakrij' : 'Detalji';
+    });
+    card.querySelector('.edit').addEventListener('click', () => loadEntryToForm(entry));
+    card.querySelector('.del').addEventListener('click', async () => {
+      if (!confirm('Obrisati ovu posetu?')) return;
+      await dbDelete(id);
+      entries = await dbGetAll();
+      updateHeaderCount();
+      renderList();
+    });
+  });
+}
+
+document.getElementById('searchBox').addEventListener('input', e => renderList(e.target.value));
+
+document.getElementById('btnExport').addEventListener('click', () => {
+  if (entries.length === 0) { alert('Nema podataka za izvoz.'); return; }
+  const headers = ['Datum','Naziv projekta','Naziv kompanije','Adresa','Google Maps','Ime i prezime','Pozicija','Telefon','Faza gradilišta','Interesovanje/roba','Sledeći korak','Procena vrednosti (RSD)','Napomena','Ima sliku'];
+  const rows = entries.slice().sort((a,b) => (a.datum||'').localeCompare(b.datum||'')).map(e => [
+    fmtDate(e.datum), e.projekt, e.kompanija, e.adresa, e.maps, e.ime, e.pozicija, e.telefon, e.faza, e.roba, e.status, e.vrednost, e.napomena, e.foto ? 'da' : 'ne'
+  ]);
+  const csvEsc = v => '"' + String(v||'').replace(/"/g,'""') + '"';
+  const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(csvEsc).join(',')).join('\r\n');
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'teren-dnevnik-' + todayISO() + '.csv';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+});
+
+if (window.navigator.standalone === false) {
+  document.getElementById('installHint').style.display = 'block';
+} else if (window.navigator.standalone === true) {
+  document.getElementById('installHint').style.display = 'none';
+}
+
+(async () => {
+  try {
+    db = await openDB();
+    entries = await dbGetAll();
+  } catch (e) {
+    document.getElementById('entriesList').innerHTML = '<div class="empty">Greška pri učitavanju baze: ' + e.message + '</div>';
+  }
+  document.getElementById('f_datum').value = todayISO();
+  updateHeaderCount();
+  renderList();
+})();
+</script>
+
+</body>
+</html>
